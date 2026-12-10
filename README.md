@@ -40,21 +40,49 @@ tests/              quick checks (pytest)
 
 ## Installation
 
-Python 3.11 or newer. The paper used Python 3.13 with the versions in
-`requirements.txt`; everything runs on a CPU.
+Python 3.11 or newer; everything runs on a CPU. From the repository root:
+
+Linux / macOS
 
 ```
-python -m venv .venv
-source .venv/bin/activate        # Windows: .venv\Scripts\activate
-pip install -r requirements.txt
-pip install -e .
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -e . pytest
 ```
 
-The paper's runs were single-threaded. To do the same:
+Windows (Command Prompt or PowerShell)
 
 ```
+py -m venv .venv
+.venv\Scripts\python.exe -m pip install -e . pytest
+```
+
+On Windows there is no need to activate the environment: write
+`.venv\Scripts\python.exe` wherever the commands below say `python`, for example
+`.venv\Scripts\python.exe scripts\01_closure.py`. (To activate it anyway, run
+`.venv\Scripts\activate.bat` in Command Prompt or `.venv\Scripts\Activate.ps1` in
+PowerShell.)
+
+The paper used Python 3.13 with NumPy 2.5, SciPy 1.18 and JAX 0.11, pinned in
+`requirements.txt`; to install exactly those, run `pip install -r requirements.txt`
+before `pip install -e .`. The code also runs with Python 3.15, NumPy 2.5.5,
+SciPy 1.18.1 and JAX 0.12.1.
+
+The paper's runs were single-threaded. To do the same, set two environment
+variables before running the scripts:
+
+```
+# Linux / macOS
 export XLA_FLAGS="--xla_cpu_multi_thread_eigen=false intra_op_parallelism_threads=1"
 export OMP_NUM_THREADS=1
+
+# Windows, Command Prompt
+set XLA_FLAGS=--xla_cpu_multi_thread_eigen=false intra_op_parallelism_threads=1
+set OMP_NUM_THREADS=1
+
+# Windows, PowerShell
+$env:XLA_FLAGS = "--xla_cpu_multi_thread_eigen=false intra_op_parallelism_threads=1"
+$env:OMP_NUM_THREADS = "1"
 ```
 
 ## Reproducing the results
@@ -84,8 +112,8 @@ which holds the settings printed in Table 2. To use your own tuning output inste
 python scripts/04_benchmark.py --settings results/selected_w32.json
 ```
 
-A short check that everything works (the first needs only `pip install pytest`,
-the second needs steps 1 and 2):
+A short check that everything works (the first takes a few seconds, the second
+needs steps 1 and 2 and takes about a minute):
 
 ```
 pytest tests
