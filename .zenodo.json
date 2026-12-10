@@ -1,0 +1,17 @@
+{
+  "title": "pinn-optimiser-benchmark: code for the equal-budget comparison of optimisers for training physics-informed neural networks",
+  "upload_type": "software",
+  "version": "1.0.0",
+  "license": "MIT",
+  "description": "Code for the paper 'Equal-Budget Comparison of Gradient-Based and Population-Based Optimisers for Training Physics-Informed Neural Networks on a Homogenised Transient Heat-Conduction Benchmark'. Contains the FFT cell-problem solvers, the finite-element reference solver, the mixed- and primal-form networks, the nine optimisers, the tuning protocol and the scripts that run the main benchmark, the network-size sweep, the extended-budget and ablation runs and the statistical analysis. The README lists the commands in the order in which they reproduce the results.",
+  "keywords": ["physics-informed neural networks", "optimisation", "population-based optimisers", "L-BFGS", "homogenisation", "benchmark"],
+  "creators": [
+    {"name": "Hussain, Abadal-Salam T.", "affiliation": "Al-Kitab University", "orcid": "0000-0002-7094-247X"},
+    {"name": "Their, Khamis Musdif", "affiliation": "Ministry of Higher Education and Scientific Research, Iraq"},
+    {"name": "Taha, Taha Abdulsalam", "affiliation": "Northern Technical University", "orcid": "0000-0002-8983-5527"},
+    {"name": "Shah, Pritesh", "affiliation": "IILM University", "orcid": "0000-0002-7504-2323"},
+    {"name": "Sekhar, Ravi", "affiliation": "Symbiosis International (Deemed University)"},
+    {"name": "Shwaysh, Mustafa Muslih", "affiliation": "University of Anbar"},
+    {"name": "Radhi, Ahmed Dheyaa", "affiliation": "University of Al-Ameed"}
+  ]
+}
