@@ -1,7 +1,7 @@
 {
   "title": "pinn-optimiser-benchmark: code for the equal-budget comparison of optimisers for training physics-informed neural networks",
   "upload_type": "software",
-  "version": "1.0.0",
+  "version": "5.0.0",
   "license": "MIT",
   "description": "Code for the paper 'Equal-Budget Comparison of Gradient-Based and Population-Based Optimisers for Training Physics-Informed Neural Networks on a Homogenised Transient Heat-Conduction Benchmark'. Contains the FFT cell-problem solvers, the finite-element reference solver, the mixed- and primal-form networks, the nine optimisers, the tuning protocol and the scripts that run the main benchmark, the network-size sweep, the extended-budget and ablation runs and the statistical analysis. The README lists the commands in the order in which they reproduce the results.",
   "keywords": ["physics-informed neural networks", "optimisation", "population-based optimisers", "L-BFGS", "homogenisation", "benchmark"],

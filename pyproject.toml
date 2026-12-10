@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "pinnbench"
-version = "1.0.0"
+version = "5.0.0"
 description = "Equal-budget comparison of optimisers for training a mixed-form PINN on a homogenised heat-conduction benchmark"
 readme = "README.md"
 license = {text = "MIT"}

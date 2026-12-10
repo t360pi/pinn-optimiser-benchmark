@@ -8,7 +8,7 @@ abstract: >-
   finite-element reference, networks, nine optimisers, tuning protocol and the
   scripts that reproduce the tables and figures of the paper.
 type: software
-version: 1.0.0
+version: 5.0.0
 doi: 10.5281/zenodo.XXXXXXX
 license: MIT
 keywords:
