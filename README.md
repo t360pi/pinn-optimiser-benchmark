@@ -120,20 +120,44 @@ pytest tests
 python scripts/04_benchmark.py --seeds 1 --optimisers L-BFGS PSO --out results/check.jsonl
 ```
 
-## What the paper reports
+## Expected results
 
-- Table 3: FFT conductivity 0.4369 at v_f = 0.30, within 0.02 % of Rayleigh's solution.
-- Table 4: peak temperature rise at t = 60 s of 7.23057 K on the 160 x 64 mesh.
-- Table 5 (mean final loss over seeds 1-10): L-BFGS 3.58e-4, Adam→L-BFGS 1.49e-3,
-  Adam 4.59e-3, PI-HPGO 5.54e-3, then SA, PSO, sep-CMA-ES, GWO and DE between
-  0.51 and 1.05.
+The table compares the numbers printed in the paper with those from a full rerun of
+every script with this code. The rerun used Windows on an x86-64 CPU, Python 3.15,
+NumPy 2.5.5, SciPy 1.18.1, JAX 0.12.1 and the settings in `configs/table2_selected.json`.
 
-The FFT and finite-element numbers are deterministic. Training runs depend on the
-seed, the JAX version and the hardware, so expect the same ranking and the same
-orders of magnitude rather than identical digits. The same holds for wall times
-and for the per-evaluation costs printed by step 8: the primal form's second
-derivatives are taken here as nested forward-mode products (`jax.jvp`), and how
-much they cost relative to the mixed form depends on the JAX version and the machine.
+| quantity | paper | this code |
+|---|---|---|
+| Table 3: FFT conductivity at v_f = 0.30 / 0.65 | 0.4369 / 1.0564 | 0.4369 / 1.0564 |
+| Table 4: peak rise at t = 60 s on the 60x24 / 160x64 / 220x88 meshes | 7.22663 / 7.23057 / 7.23013 K | the same |
+| Table S2: ΔT_ref | 4.3482 K | 4.3482 K |
+| Table 5: mean final loss, L-BFGS | 3.58e-4 | 4.06e-4 |
+| Table 5: mean final loss, Adam→L-BFGS | 1.49e-3 | 1.49e-3 |
+| Table 5: mean final loss, Adam | 4.59e-3 | 3.84e-3 |
+| Table 5: mean final loss, PI-HPGO | 5.54e-3 | 4.98e-3 |
+| Table 5: mean final loss, SA / PSO / sep-CMA-ES | 0.512 / 0.533 / 0.579 | 0.515 / 0.558 / 0.570 |
+| Table 5: mean final loss, GWO / DE | 0.744 / 1.05 | 0.999 / 1.13 |
+| Table 5: L-BFGS mean error in temperature | 1.94 % | 2.07 % |
+| Table 6: gradient vs population | U = 0, p = 9.4e-14 | U = 0, p = 9.4e-14 |
+| Friedman χ²; seeds on which L-BFGS is first | 72.2; 10 of 10 | 71.8; 9 of 10 |
+| seeds on which L-BFGS beats Adam→L-BFGS (Holm p) | 10 of 10 (0.008) | 9 of 10 (0.020) |
+| gap between L-BFGS and the best population method, 9000 → 90 000 EFE | 3.4 → 4.4 orders of magnitude | 3.3 → 4.2 orders of magnitude |
+| sweep: best population loss / L-BFGS loss at n = 91 / 3931 / 13 979 | ~9 / ~2500 / ~2200 | 13 / 1860 / 3111 |
+| sweep: L-BFGS median error at n = 91 | 43 % | 16 % |
+| L-BFGS at 27 000 EFE: mean error; peak rise | 1.19 %; 7.223 K | 1.17 %; 7.225 K |
+| Table 9: change in error without adaptive weights / with P = 1 | +4.9 % / -17.7 % | +7.7 % / -22.8 % |
+| Table 8: mean error, primal / mixed | 0.0373 / 0.0214 | 0.0408 / 0.0241 |
+| Table 8: cost of one loss-and-gradient evaluation, primal / mixed | 72.7 / 17.9 ms | ~11 / ~11 ms |
+| Table 2: selected settings (`03_tune.py`) | | the same for L-BFGS, Adam→L-BFGS, PI-HPGO, PSO and sep-CMA-ES; a near-tie decided differently for Adam, SA, GWO and DE |
+
+The FFT and finite-element numbers are deterministic and agree to the last digit.
+Training runs repeat exactly on the same machine and software, but individual runs
+depend on the random streams, the JAX version and the hardware. Across implementations
+and machines, expect the same ranking and the same orders of magnitude rather than
+identical digits; with three seeds per size, the sweep at the smallest sizes is the
+most sensitive to this. Wall times and per-evaluation costs depend on the machine as
+well. Here, the primal form's second derivatives are taken as nested forward-mode
+products (`jax.jvp`), which makes the two forms cost about the same.
 
 ## Conventions
 
