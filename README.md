@@ -7,6 +7,8 @@ Code for the paper
 > Physics-Informed Neural Networks on a Homogenised Transient Heat-Conduction Benchmark*
 > (submitted).
 
+Repository: https://github.com/t360pi/pinn-optimiser-benchmark
+
 Archived release: https://doi.org/10.5281/zenodo.XXXXXXX
 
 Nine optimisers (Adam, L-BFGS, Adam→L-BFGS, PSO, DE, GWO, SA, sep-CMA-ES and the
@@ -40,7 +42,14 @@ tests/              quick checks (pytest)
 
 ## Installation
 
-Python 3.11 or newer; everything runs on a CPU. From the repository root:
+Python 3.11 or newer; everything runs on a CPU. Get the code with
+
+```
+git clone https://github.com/t360pi/pinn-optimiser-benchmark.git
+cd pinn-optimiser-benchmark
+```
+
+or unpack the archived release, then, from the repository root:
 
 Linux / macOS
 

@@ -10,6 +10,7 @@ abstract: >-
 type: software
 version: 5.0.0
 doi: 10.5281/zenodo.XXXXXXX
+repository-code: "https://github.com/t360pi/pinn-optimiser-benchmark"
 license: MIT
 keywords:
   - physics-informed neural networks
