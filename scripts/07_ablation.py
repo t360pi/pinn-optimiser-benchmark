@@ -1,4 +1,4 @@
-"""Ablation of PI-HPGO (Section 3.8, Table 9), ten seeds at 9000 EFE.
+"""Ablation of PI-HPGO, ten seeds at 9000 EFE.
 
     python scripts/07_ablation.py
 """

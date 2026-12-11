@@ -1,4 +1,4 @@
-"""Statistics used in Section 3.5."""
+"""Statistical tests and convergence measures for the run records."""
 import numpy as np
 from scipy import stats
 

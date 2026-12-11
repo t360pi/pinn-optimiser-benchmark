@@ -1,10 +1,10 @@
 """Physics-informed networks for the thermal benchmark.
 
-mixed  : (xh, yh, th) -> (theta, qx, qy). First-order residuals (Eq. 11), so
+mixed  : (xh, yh, th) -> (theta, qx, qy). First-order residuals, so
          only first derivatives of the network are needed and the graded
          conductivity is evaluated, never differentiated. Used in the benchmark.
 primal : (xh, yh, th) -> theta. Second-order residual; k(y) is differentiated
-         through the closure and the blend. Used only in Section 3.7.
+         through the closure and the blend. Used in scripts/08_primal_vs_mixed.py.
 
 The initial condition and the base temperature are imposed exactly by
 theta = th * yh * (network output). The loss has two groups, PDE-T and BC-T,

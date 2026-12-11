@@ -1,7 +1,7 @@
 """FFT cell problems for a square array of circular fibres (transverse plane).
 
-conductivity : Galerkin form G[k (E + e)] = 0 solved by conjugate gradients
-               (Zeman et al. 2010), Nyquist modes removed.
+conductivity : Galerkin form G[k (E + e)] = 0 solved by conjugate gradients,
+               Nyquist modes removed.
 elasticity   : Moulinec-Suquet basic scheme in plane strain, reference medium
                with the mean Lame constants of the two phases.
 expansion    : same scheme with the plane-strain eigenstrain (1 + nu) alpha dT
@@ -18,9 +18,8 @@ from .config import FIBRE, MATRIX, lame, CG_TOL, MS_TOL
 def fibre_indicator(vf, n, smooth=None):
     """Fibre indicator on an n x n grid of pixel centres.
 
-    smooth=None gives a sharp interface. A number gives the tanh transition of
-    the original computations, with that half-width as a fraction of the cell
-    edge (1/64 in the original submission).
+    smooth=None gives a sharp interface. A number gives a tanh transition with
+    that half-width, as a fraction of the cell edge.
     """
     R = np.sqrt(vf / np.pi)
     x = (np.arange(n) + 0.5) / n

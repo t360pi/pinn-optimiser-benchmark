@@ -1,8 +1,8 @@
-"""Network-size sweep (Section 2.8, Fig. 5): widths 2-64 (91 to 13 979
+"""Network-size sweep: widths 2-64 (91 to 13 979
 parameters), seeds 1-3, 9000 EFE.
 
 At every size each optimiser uses the settings selected for the
-3931-parameter network (Table 2); nothing is retuned. At width 32 the
+3931-parameter network (configs/selected_settings.json); nothing is retuned. At width 32 the
 main-benchmark runs are reused. Full CMA-ES is run only up to n = 1211.
 
     python scripts/05_sweep.py

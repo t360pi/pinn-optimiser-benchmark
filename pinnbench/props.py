@@ -7,8 +7,7 @@ differentiable versions (needed only by the primal network).
 import numpy as np
 
 from . import closure
-from .config import (FIBRE, MATRIX, PZT, YP, VF0, VF1, W_INT, Q0, YQ, WQ,
-                     TAU, TF, lame)
+from .config import FIBRE, MATRIX, PZT, YP, VF0, VF1, W_INT, Q0, YQ, WQ, TAU, TF
 
 
 def volume_fraction(yh, xp=np):
@@ -16,7 +15,7 @@ def volume_fraction(yh, xp=np):
 
 
 def blend(yh, xp=np):
-    """0 in the substrate, 1 in the PZT layer (Eq. 8)."""
+    """0 in the substrate, 1 in the PZT layer."""
     return 0.5 * (1.0 + xp.tanh((yh - YP) / W_INT))
 
 
@@ -31,21 +30,8 @@ def thermal(yh, xp=np):
     return k, rc
 
 
-def elastic(yh, xp=np):
-    """Plane-strain stiffness and thermal moduli (coupled problem only)."""
-    vf = volume_fraction(yh, xp)
-    s = blend(yh, xp)
-    lam, mu = lame(PZT["E"], PZT["nu"])
-    pzt = dict(C11=lam + 2 * mu, C12=lam, C22=lam + 2 * mu, C66=mu,
-               a1=(1 + PZT["nu"]) * PZT["alpha"], a2=(1 + PZT["nu"]) * PZT["alpha"])
-    P = {name: (1 - s) * closure.evaluate(name, vf) + s * pzt[name] for name in pzt}
-    P["b1"] = P["C11"] * P["a1"] + P["C12"] * P["a2"]
-    P["b2"] = P["C12"] * P["a1"] + P["C22"] * P["a2"]
-    return P
-
-
 def source(xh, yh, th, xp=np):
-    """Volumetric heat source Q (Eq. 1) at non-dimensional (x, y, t)."""
+    """Volumetric heat source Q at non-dimensional (x, y, t)."""
     return (Q0 * xp.exp(-((yh - YQ) / WQ) ** 2)
             * (1 + 0.5 * xp.sin(np.pi * xh))
             * (1 - xp.exp(-th * TF / TAU))

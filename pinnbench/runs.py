@@ -24,8 +24,9 @@ def problem(seed, width=32, form="mixed"):
 
 
 def settings(path=None):
-    """Optimiser settings: Table 2 of the paper unless a tuning output is given."""
-    path = Path(path) if path else CONFIGS / "table2_selected.json"
+    """Optimiser settings: configs/selected_settings.json unless another file
+    (for example a tuning output) is given."""
+    path = Path(path) if path else CONFIGS / "selected_settings.json"
     return json.loads(path.read_text())
 
 

@@ -1,4 +1,4 @@
-"""Quintic closure H(v_f) fitted to the cell-problem results (Eq. 7).
+"""Quintic closure H(v_f) fitted to the cell-problem results.
 
 build() solves the cell problems at the 14 fitting volume fractions and caches
 the coefficients in results/closure.json; later calls read the cache.

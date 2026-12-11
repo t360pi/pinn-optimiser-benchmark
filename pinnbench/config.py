@@ -1,8 +1,7 @@
 """Problem data for the benchmark (SI units).
 
-Everything here is listed in Supplementary Table S1 of the paper. If you change
-a value, delete results/closure.json and results/scales.json so that the
-closure and the non-dimensionalisation are rebuilt.
+If you change a value, delete results/closure.json and results/scales.json so
+that the closure and the non-dimensionalisation are rebuilt.
 """
 import numpy as np
 
@@ -11,9 +10,8 @@ import numpy as np
 FIBRE = dict(E=15.0e9, nu=0.20, k=5.00, alpha=10.0e-6, rho=1790.0, cp=800.0)
 MATRIX = dict(E=3.50e9, nu=0.35, k=0.25, alpha=60.0e-6, rho=1200.0, cp=1050.0)
 
-# PZT-5H, isotropic approximation for the elastic part.
-PZT = dict(E=62.0e9, nu=0.31, k=1.10, alpha=4.0e-6, rho=7500.0, cp=350.0,
-           e31=-6.50, kappa33=1.30e-8)
+# Piezoceramic (PZT-5H) layer on top of the substrate.
+PZT = dict(k=1.10, rho=7500.0, cp=350.0)
 
 # Geometry: strip of span L and thickness H, substrate below y = HC.
 L = 0.040
@@ -32,7 +30,6 @@ YQ = 0.875       # centre of the Gaussian source, in y/H
 WQ = 0.075       # width of the Gaussian source, in y/H
 TAU = 12.0       # rise time of the source
 TF = 60.0        # final time
-P0 = 1.0e5       # pressure on the top face (coupled problem only)
 PROBE_TIMES = (6.0, 20.0, 60.0)
 
 # Cell problems

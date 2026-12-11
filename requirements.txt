@@ -1,5 +1,8 @@
-# versions used for the paper (Python 3.13)
-numpy==2.5.*
-scipy==1.18.*
-jax==0.11.*
-matplotlib>=3.9
+# Versions this package was tested with (Python 3.15, 64-bit Windows).
+# pyproject.toml gives the minimum versions the code needs.
+numpy==2.5.5
+scipy==1.18.1
+jax==0.12.1
+jaxlib==0.12.1
+matplotlib==3.11.2
+pytest==9.2.0

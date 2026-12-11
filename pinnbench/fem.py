@@ -1,10 +1,7 @@
 """Finite-element reference: bilinear quadrilaterals on a uniform mesh.
 
-thermal : transient conduction, backward Euler, Robin condition on the top
-          face, fixed temperature on the base, insulated sides.
-coupled : quasi-static plane-strain thermoelasticity (selective reduced
-          integration of the shear term) and electrostatics in the PZT layer,
-          one-way coupled. Used only in Appendix A of the paper.
+Transient heat conduction, backward Euler in time, Robin condition on the top
+face, fixed temperature on the base, insulated sides.
 
 Because the mesh is uniform, every element matrix is a property-weighted
 combination of a few fixed unit matrices, so assembly is fully vectorised.
@@ -14,8 +11,7 @@ import scipy.sparse as sp
 import scipy.sparse.linalg as spl
 
 from . import props
-from .config import (L, H, HC, T0, TINF, HCONV, TF, DT, P0, PZT, Q0, YQ,
-                     WQ, TAU, MESH)
+from .config import L, H, T0, TINF, HCONV, TF, DT, Q0, YQ, WQ, TAU, MESH
 
 GAUSS = np.array([-1.0, 1.0]) / np.sqrt(3.0)
 
@@ -41,40 +37,22 @@ class Mesh:
                                       node(i + 1, j + 1), node(i, j + 1)])
         self.hx, self.hy = L / nx, H / ny
         self.yc = self.nodes[self.elems, 1].mean(axis=1)
-        self.dofs = np.stack([2 * self.elems, 2 * self.elems + 1], 2).reshape(-1, 8)
         self._unit_matrices()
 
     def _unit_matrices(self):
         self.detJ = 0.25 * self.hx * self.hy
         Jinv = np.diag([2 / self.hx, 2 / self.hy])
-        self.N, self.B = [], []
+        self.N = []
         Kxx, Kyy, M = np.zeros((4, 4)), np.zeros((4, 4)), np.zeros((4, 4))
-        K11, K12, K22 = np.zeros((8, 8)), np.zeros((8, 8)), np.zeros((8, 8))
         for xi in GAUSS:
             for eta in GAUSS:
                 N, dN = _shape(xi, eta)
                 B = Jinv @ dN
                 self.N.append(N)
-                self.B.append(B)
                 Kxx += np.outer(B[0], B[0]) * self.detJ
                 Kyy += np.outer(B[1], B[1]) * self.detJ
                 M += np.outer(N, N) * self.detJ
-                e = self._strain_matrix(B)
-                K11 += np.outer(e[0], e[0]) * self.detJ
-                K22 += np.outer(e[1], e[1]) * self.detJ
-                K12 += (np.outer(e[0], e[1]) + np.outer(e[1], e[0])) * self.detJ
-        # shear term with one-point quadrature (selective reduced integration)
-        self.Bc = self._strain_matrix(Jinv @ _shape(0.0, 0.0)[1])
-        K66 = np.outer(self.Bc[2], self.Bc[2]) * self.hx * self.hy
         self.Kxx, self.Kyy, self.M = Kxx, Kyy, M
-        self.K11, self.K12, self.K22, self.K66 = K11, K12, K22, K66
-
-    @staticmethod
-    def _strain_matrix(B):
-        e = np.zeros((3, 8))
-        e[0, 0::2], e[1, 1::2] = B[0], B[1]
-        e[2, 0::2], e[2, 1::2] = B[1], B[0]
-        return e
 
     def boundary(self, axis, value):
         idx = np.where(np.isclose(self.nodes[:, axis], value))[0]
@@ -136,84 +114,8 @@ def solve_thermal(mesh, times, dt=DT):
     return out
 
 
-# coupled problem (Appendix A) ------------------------------------------------
-
-def solve_mechanical(mesh, T, cache=None):
-    nn = mesh.nn
-    P = props.elastic(mesh.yc / H)
-    if cache is None:
-        ke = (P["C11"][:, None, None] * mesh.K11 + P["C12"][:, None, None] * mesh.K12
-              + P["C22"][:, None, None] * mesh.K22 + P["C66"][:, None, None] * mesh.K66)
-        K = _assemble(mesh.dofs, ke, 2 * nn)
-        left = mesh.boundary(0, 0.0)
-        free = np.setdiff1d(np.arange(2 * nn), np.concatenate([2 * left, 2 * left + 1]))
-        cache = (spl.splu(K[free][:, free].tocsc()), free)
-    lu, free = cache
-
-    dT = T - T0
-    f = np.zeros(2 * nn)
-    for N, B in zip(mesh.N, mesh.B):
-        s = (dT[mesh.elems] @ N) * mesh.detJ
-        rx, ry = np.zeros(8), np.zeros(8)
-        rx[0::2], ry[1::2] = B[0], B[1]
-        fe = (P["b1"][:, None] * rx + P["b2"][:, None] * ry) * s[:, None]
-        np.add.at(f, mesh.dofs, fe)
-    top = mesh.boundary(1, H)
-    le = np.diff(mesh.nodes[top, 0])
-    np.add.at(f, 2 * top[:-1] + 1, -P0 * le / 2)
-    np.add.at(f, 2 * top[1:] + 1, -P0 * le / 2)
-
-    u = np.zeros(2 * nn)
-    u[free] = lu.solve(f[free])
-    return u, cache
-
-
-def nodal_strain(mesh, u):
-    eps = u[mesh.dofs] @ mesh.Bc.T
-    acc, cnt = np.zeros((mesh.nn, 3)), np.zeros(mesh.nn)
-    np.add.at(acc, mesh.elems, np.repeat(eps[:, None, :], 4, axis=1))
-    np.add.at(cnt, mesh.elems, 1.0)
-    return acc / cnt[:, None]
-
-
-def solve_electric(mesh, eps, cache=None):
-    if cache is None:
-        els = mesh.elems[mesh.yc >= HC]
-        nodes = np.unique(els)
-        local = -np.ones(mesh.nn, int)
-        local[nodes] = np.arange(len(nodes))
-        conn = local[els]
-        ke = np.broadcast_to(PZT["kappa33"] * (mesh.Kxx + mesh.Kyy), (len(els), 4, 4))
-        K = _assemble(conn, ke, len(nodes))
-        grounded = np.where(np.isclose(mesh.nodes[nodes, 1], HC))[0]
-        free = np.setdiff1d(np.arange(len(nodes)), grounded)
-        cache = (spl.splu(K[free][:, free].tocsc()), free, nodes, conn, els)
-    lu, free, nodes, conn, els = cache
-    f = np.zeros(len(nodes))
-    for N, B in zip(mesh.N, mesh.B):
-        exx = eps[els, 0] @ N
-        np.add.at(f, conn, B[1][None, :] * (PZT["e31"] * exx * mesh.detJ)[:, None])
-    phi = np.zeros(mesh.nn)
-    sol = np.zeros(len(nodes))
-    sol[free] = lu.solve(f[free])
-    phi[nodes] = sol
-    return phi, cache
-
-
-def stored_energy(mesh, phi):
-    els = mesh.elems[mesh.yc >= HC]
-    return sum(0.5 * PZT["kappa33"] * np.sum((phi[els] @ B.T) ** 2) * mesh.detJ
-               for B in mesh.B)
-
-
-def reference(nx=MESH[0], ny=MESH[1], times=(6.0, 20.0, 60.0), coupled=False, dt=DT):
+def reference(nx=MESH[0], ny=MESH[1], times=(6.0, 20.0, 60.0), dt=DT):
+    """Solve on an nx x ny mesh; returns the mesh and the temperature fields."""
     mesh = Mesh(nx, ny)
-    out = {"nx": nx, "ny": ny, "times": list(times), "T": solve_thermal(mesh, times, dt)}
-    if coupled:
-        out.update(u={}, phi={}, W={})
-        mc = ec = None
-        for t in times:
-            u, mc = solve_mechanical(mesh, out["T"][t], mc)
-            phi, ec = solve_electric(mesh, nodal_strain(mesh, u), ec)
-            out["u"][t], out["phi"][t], out["W"][t] = u, phi, stored_energy(mesh, phi)
-    return mesh, out
+    return mesh, {"nx": nx, "ny": ny, "times": list(times),
+                  "T": solve_thermal(mesh, times, dt)}

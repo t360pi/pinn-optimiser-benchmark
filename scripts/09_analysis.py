@@ -1,9 +1,14 @@
-"""Tables 5-7 and Figs. 4-6 from the run records, plus the summaries of the
-longer-budget, ablation and primal/mixed runs when those records exist.
+"""Summary tables, statistical tests and figures from the run records, plus
+summaries of the longer-budget and ablation runs when those records exist.
 
     python scripts/09_analysis.py
+
+Writes results/benchmark_summary.csv, results/class_comparison.csv,
+results/efe_to_threshold.csv and figures/benchmark.png, network_size.png and
+statistics.png.
 """
 import csv
+import warnings
 
 import numpy as np
 import matplotlib
@@ -28,7 +33,14 @@ def label(name):
     return LABEL.get(name, name)
 
 
+def sd(a):
+    """Sample standard deviation; nan for fewer than two values."""
+    return float(np.std(a, ddof=1)) if len(a) > 1 else float("nan")
+
+
 def write_csv(rows, name):
+    if not rows:
+        return
     with open(RESULTS / name, "w", newline="") as fh:
         w = csv.DictWriter(fh, list(rows[0]))
         w.writeheader()
@@ -44,24 +56,25 @@ def by_optimiser(records):
     return out
 
 
-# Table 5 ---------------------------------------------------------------------
+# benchmark summary ------------------------------------------------------------
 
-def table5(groups):
+def summary_table(groups):
     rows = []
     for name, rs in groups.items():
         loss = np.array([r["loss"] for r in rs])
         err = np.array([r["err_T"] for r in rs])
         lo, hi = stats.bootstrap_ci(err)
         rows.append({"optimiser": name, "class": rs[0]["class"], "seeds": len(rs),
-                     "loss_mean": loss.mean(), "loss_sd": loss.std(ddof=1),
-                     "err_mean": err.mean(), "err_sd": err.std(ddof=1),
+                     "loss_mean": loss.mean(), "loss_sd": sd(loss),
+                     "err_mean": err.mean(), "err_sd": sd(err),
                      "ci_lo": lo, "ci_hi": hi,
                      "dec_per_1k": np.mean([stats.decades_per_1k(r["history"], BUDGET)
                                             for r in rs]),
                      "wall": np.mean([r["wall"] for r in rs])})
     rows.sort(key=lambda r: r["loss_mean"])
-    write_csv(rows, "table5_benchmark.csv")
-    print("Table 5")
+    write_csv(rows, "benchmark_summary.csv")
+    print("benchmark summary over seeds: final loss mean, sd; error mean, sd, "
+          "95 % CI; decades per 1000 EFE; wall time")
     for r in rows:
         print(f"  {label(r['optimiser']):14s} {r['class']:10s} {r['loss_mean']:.2e} "
               f"{r['loss_sd']:.1e}  {r['err_mean']:.4f} {r['err_sd']:.4f} "
@@ -69,9 +82,9 @@ def table5(groups):
     return [r["optimiser"] for r in rows]
 
 
-# Table 6 and the seed-blocked tests -------------------------------------------
+# class comparison and seed-blocked tests --------------------------------------
 
-def table6(groups):
+def class_table(groups):
     pooled = {c: np.array([r["loss"] for rs in groups.values() for r in rs
                            if r["class"] == c]) for c in COLOURS}
     rows = []
@@ -84,8 +97,8 @@ def table6(groups):
                      "n_b": len(pooled[b]), "U": U, "p": p, "cliffs_delta": d,
                      "magnitude": stats.magnitude(d),
                      "loss_ratio": pooled[b].mean() / pooled[a].mean()})
-    write_csv(rows, "table6_classes.csv")
-    print("Table 6")
+    write_csv(rows, "class_comparison.csv")
+    print("class comparison of pooled final losses (Mann-Whitney U, Cliff's delta)")
     for r in rows:
         print(f"  {r['comparison']:24s} {r['n_a']}/{r['n_b']}  U={r['U']:.0f}  "
               f"p={r['p']:.1e}  delta={r['cliffs_delta']:+.3f} ({r['magnitude']})  "
@@ -101,20 +114,21 @@ def blocked_tests(groups, order):
     first = np.sum(np.argmin(table, axis=1) == 0)
     print(f"Friedman over {len(seeds)} seeds: chi2 = {chi2:.1f}, p = {p:.1e}; "
           f"mean rank of {label(order[0])} {ranks[0]:.2f}, first on {first} seeds")
+    pairs = [(a, b) for a, b in PAIRS if a in order and b in order]
     raw = []
-    for a, b in PAIRS:
+    for a, b in pairs:
         la, lb = table[:, order.index(a)], table[:, order.index(b)]
         raw.append(stats.wilcoxon(la, lb))
         wins = np.sum(la < lb)
         print(f"  {label(a)} below {label(b)} on {wins}/{len(seeds)} seeds, "
               f"median ratio {np.median(lb / la):.1f}")
-    for (a, b), p_adj in zip(PAIRS, stats.holm(raw)):
+    for (a, b), p_adj in zip(pairs, stats.holm(raw) if raw else []):
         print(f"  Wilcoxon {label(a)} vs {label(b)}: Holm-adjusted p = {p_adj:.3f}")
 
 
-# Table 7 ---------------------------------------------------------------------
+# EFE to reach loss thresholds -------------------------------------------------
 
-def table7(groups, order):
+def threshold_table(groups, order):
     rows = []
     for name in order:
         row = {"optimiser": name}
@@ -124,8 +138,9 @@ def table7(groups, order):
             row[f"to_{th:g}"] = (f"{np.median(hits):.0f} ({len(hits)})" if hits
                                  else "never")
         rows.append(row)
-    write_csv(rows, "table7_budget.csv")
-    print("Table 7")
+    write_csv(rows, "efe_to_threshold.csv")
+    print("median EFE to reach a loss of " + ", ".join(f"{t:g}" for t in THRESHOLDS)
+          + " (number of seeds that reach it)")
     for r in rows:
         print(f"  {label(r['optimiser']):14s} " + "  ".join(
             f"{r[f'to_{th:g}']:>10s}" for th in THRESHOLDS))
@@ -139,16 +154,19 @@ def style(name):
     return dict(color=COLOURS[cls], ls="-" if cls != "population" else "--")
 
 
-def fig4(groups, order):
+def fig_benchmark(groups, order):
     grid = np.linspace(1, BUDGET, 300)
     fig, ax = plt.subplots(1, 3, figsize=(12, 3.6))
     cmap = plt.get_cmap("tab10")
     for i, name in enumerate(order):
         curves = np.array([stats.best_at(r["history"], grid) for r in groups[name]])
         ls = "-" if optim.CLASS[name] != "population" else "--"
-        ax[0].plot(grid, np.nanmedian(curves, 0), ls, color=cmap(i), label=label(name))
-        ax[0].fill_between(grid, np.nanmin(curves, 0), np.nanmax(curves, 0),
-                           color=cmap(i), alpha=0.12, lw=0)
+        with warnings.catch_warnings():     # nan before the first evaluation
+            warnings.simplefilter("ignore", RuntimeWarning)
+            mid, lo, hi = (np.nanmedian(curves, 0), np.nanmin(curves, 0),
+                           np.nanmax(curves, 0))
+        ax[0].plot(grid, mid, ls, color=cmap(i), label=label(name))
+        ax[0].fill_between(grid, lo, hi, color=cmap(i), alpha=0.12, lw=0)
     ax[0].set(yscale="log", xlabel="equivalent forward evaluations", ylabel="best loss")
     ax[0].legend(fontsize=7, ncol=2, frameon=False)
 
@@ -172,11 +190,11 @@ def fig4(groups, order):
     for a, letter in zip(ax, "abc"):
         a.set_title(f"({letter})", loc="left")
     fig.tight_layout()
-    fig.savefig(FIGURES / "fig4_benchmark.png", dpi=300)
+    fig.savefig(FIGURES / "benchmark.png", dpi=300)
     plt.close(fig)
 
 
-def fig5(records):
+def fig_network_size(records):
     if not records:
         return
     fig, ax = plt.subplots(1, 2, figsize=(9, 3.4))
@@ -200,14 +218,14 @@ def fig5(records):
     for a, letter in zip(ax, "ab"):
         a.set_title(f"({letter})", loc="left")
     fig.tight_layout()
-    fig.savefig(FIGURES / "fig5_dimension.png", dpi=300)
+    fig.savefig(FIGURES / "network_size.png", dpi=300)
     plt.close(fig)
 
 
-def fig6(groups, order, t7, pooled):
+def fig_statistics(groups, order, reach, pooled):
     fig, ax = plt.subplots(1, 3, figsize=(13, 3.8))
     M = np.full((len(order), len(THRESHOLDS)), np.nan)
-    for i, row in enumerate(t7):
+    for i, row in enumerate(reach):
         for j, th in enumerate(THRESHOLDS):
             cell = row[f"to_{th:g}"]
             if cell != "never":
@@ -238,15 +256,17 @@ def fig6(groups, order, t7, pooled):
         v = pooled[c]
         ax[2].scatter(i + rng.uniform(-0.15, 0.15, len(v)), v, s=8,
                       color=COLOURS[c], alpha=0.7)
-    U, p, d = stats.mann_whitney(pooled["gradient"], pooled["population"])
     ax[2].set(yscale="log", xticks=range(3), xticklabels=["gradient", "hybrid", "population"],
-              ylabel="final loss",
-              title=f"gradient vs population: U = {U:.0f}, p = {p:.1e}, $\\delta$ = {d:.2f}")
+              ylabel="final loss")
+    if len(pooled["gradient"]) and len(pooled["population"]):
+        U, p, d = stats.mann_whitney(pooled["gradient"], pooled["population"])
+        ax[2].set_title(f"gradient vs population: U = {U:.0f}, p = {p:.1e}, "
+                        f"$\\delta$ = {d:.2f}")
     ax[2].title.set_fontsize(8)
     for a, letter in zip(ax, "abc"):
         a.text(0, 1.04, f"({letter})", transform=a.transAxes)
     fig.tight_layout()
-    fig.savefig(FIGURES / "fig6_statistics.png", dpi=300)
+    fig.savefig(FIGURES / "statistics.png", dpi=300)
     plt.close(fig)
 
 
@@ -269,7 +289,7 @@ def summaries():
         for r in rs:
             groups.setdefault(r["tag"], []).append(r)
         full = np.mean([r["err_T"] for r in groups.get("full", rs)])
-        print("Ablation (Table 9)")
+        print("PI-HPGO ablation (means over seeds; error change against the full method)")
         for tag, g in groups.items():
             e = np.mean([r["err_T"] for r in g])
             print(f"  {tag:22s} loss {np.mean([r['loss'] for r in g]):.2e}  "
@@ -280,15 +300,15 @@ if __name__ == "__main__":
     bench = runs.done(RESULTS / "benchmark.jsonl")
     if bench:
         groups = by_optimiser(bench)
-        order = table5(groups)
-        pooled = table6(groups)
+        order = summary_table(groups)
+        pooled = class_table(groups)
         if len(groups) > 2:
             blocked_tests(groups, order)
-        t7 = table7(groups, order)
-        fig4(groups, order)
-        fig6(groups, order, t7, pooled)
+        reach = threshold_table(groups, order)
+        fig_benchmark(groups, order)
+        fig_statistics(groups, order, reach, pooled)
     sweep = runs.done(RESULTS / "sweep.jsonl")
     sweep += [r for r in bench if r["seed"] in (1, 2, 3)
               and r["optimiser"] in ("L-BFGS", "Adam", "PSO", "DE", "sep-CMA-ES")]
-    fig5(sweep)
+    fig_network_size(sweep)
     summaries()

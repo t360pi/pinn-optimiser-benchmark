@@ -1,0 +1,13 @@
+{
+  "_note": "Settings selected by the tuning protocol (scripts/03_tune.py) for the 3931-parameter network, rounded. Running scripts/03_tune.py writes a fresh selection to results/selected_w32.json; pass it to the run scripts with --settings to use it instead. CMA-ES is used only in the network-size sweep.",
+  "L-BFGS": {"m": 100},
+  "Adam-L-BFGS": {"lr": 0.012, "switch": 0.25, "m": 25},
+  "Adam": {"lr": 0.024},
+  "PI-HPGO": {"lr": 0.014, "P": 2, "K": 135, "F": 0.51, "n_trial": 20},
+  "SA": {"T0_ratio": 0.03, "step": 0.017},
+  "PSO": {"P": 30, "w": 0.66, "c": 1.37},
+  "sep-CMA-ES": {"sigma0": 0.013, "lam_mult": 1},
+  "GWO": {"P": 30, "a0": 1.12},
+  "DE": {"P": 10, "F": 0.5, "CR": 0.63},
+  "CMA-ES": {"sigma0": 0.013, "lam_mult": 1}
+}

@@ -1,4 +1,4 @@
-"""Tuning protocol of Section 2.5.
+"""Tuning protocol.
 
 Every optimiser except standalone L-BFGS is run at 16 configurations: its
 default and 15 points of a scrambled Sobol sequence over the ranges below
@@ -23,7 +23,7 @@ SPACES = {
                 "n_trial": ("choice", [5, 10, 20])},
 }
 
-# settings of the original submission
+# default settings, always the first configuration
 DEFAULTS = {
     "Adam": {"lr": 3e-3},
     "Adam-L-BFGS": {"lr": 3e-3, "switch": 0.55},

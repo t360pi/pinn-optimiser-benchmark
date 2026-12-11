@@ -1,7 +1,6 @@
-"""Main benchmark: nine optimisers, 9000 EFE, evaluation seeds 1-10
-(Table 5, Figs. 4 and 6).
+"""Main benchmark: nine optimisers, 9000 EFE, evaluation seeds 1-10.
 
-    python scripts/04_benchmark.py                       # settings of Table 2
+    python scripts/04_benchmark.py                       # configs/selected_settings.json
     python scripts/04_benchmark.py --settings results/selected_w32.json
     python scripts/04_benchmark.py --seeds 1 2 --optimisers L-BFGS PSO
 """

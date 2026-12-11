@@ -1,7 +1,7 @@
 """The optimisers, all charged against the same budget.
 
 Budget unit: one equivalent forward evaluation (EFE). A loss evaluation costs
-1 EFE and a loss-and-gradient evaluation 3 EFE (Section 2.7). Every method
+1 EFE and a loss-and-gradient evaluation 3 EFE. Every method
 reports the best loss seen, always evaluated with the fixed unit weights, even
 when (as in PI-HPGO) the method optimises an internally reweighted loss.
 
@@ -207,7 +207,7 @@ def _cma_constants(n, lam):
 
 
 def sep_cmaes(problem, bud, rng, sigma0=0.15, lam_mult=1):
-    """Separable CMA-ES (Ros & Hansen 2008): diagonal covariance, learning
+    """Separable CMA-ES: diagonal covariance, learning
     rates scaled by (n + 2) / 3."""
     n = problem.dim
     lam = int(lam_mult) * (4 + int(3 * np.log(n)))
@@ -235,7 +235,7 @@ def sep_cmaes(problem, bud, rng, sigma0=0.15, lam_mult=1):
 
 
 def cmaes(problem, bud, rng, sigma0=0.15, lam_mult=1):
-    """Full-covariance CMA-ES (Hansen & Ostermeier 2001); used only in the
+    """Full-covariance CMA-ES; used only in the
     network-size sweep for n <= 1211."""
     n = problem.dim
     lam = int(lam_mult) * (4 + int(3 * np.log(n)))
@@ -270,12 +270,12 @@ def cmaes(problem, bud, rng, sigma0=0.15, lam_mult=1):
 
 def pi_hpgo(problem, bud, rng, lr=3e-3, P=4, K=45, F=0.6, n_trial=10, m=6,
             eta=0.15, T0=1.0, s_p=0.05, adaptive=True, subspace=True, restart=True):
-    """PI-HPGO (Section 2.6, Algorithm 1).
+    """PI-HPGO, a hybrid of gradient steps and a population search.
 
     Members take K Adam steps each per cycle and keep their last m gradients.
     The worst member is replaced by DE-style recombination inside the span of
     the incumbent's stored gradients when that improves it. Loss weights are
-    relaxed towards gradient-norm balance (Eq. 12); they only steer the search,
+    relaxed towards gradient-norm balance; they only steer the search,
     the budget always records the loss with fixed weights.
     """
     n = problem.dim

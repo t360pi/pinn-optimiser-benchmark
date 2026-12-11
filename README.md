@@ -1,196 +1,277 @@
-# pinn-optimiser-benchmark
+# pinn-optimiser-benchmark 5.0.0
 
-Code for the paper
+Equal-budget comparison of nine optimisers for training a physics-informed neural
+network (PINN) on a transient heat-conduction problem in a graded fibre composite.
 
-> A.-S. T. Hussain, K. M. Their, T. A. Taha, P. Shah, R. Sekhar, M. M. Shwaysh and A. D. Radhi,
-> *Equal-Budget Comparison of Gradient-Based and Population-Based Optimisers for Training
-> Physics-Informed Neural Networks on a Homogenised Transient Heat-Conduction Benchmark*
-> (submitted).
+The problem is a 2-D strip, 40 mm long and 8 mm thick: a carbon-fibre composite
+substrate whose fibre volume fraction rises from 0.30 at the base to 0.65 at
+y = 6 mm, with a 2 mm piezoceramic (PZT-5H) layer bonded on top. A Gaussian
+volumetric heat source in the PZT layer is switched on with a 12 s time
+constant; the top face loses heat by convection to air at 298.15 K, the base is
+held at 293.15 K and the sides are insulated.
+The simulated time is 60 s.
 
-Repository: https://github.com/t360pi/pinn-optimiser-benchmark
+The code
 
-Archived release: https://doi.org/10.5281/zenodo.XXXXXXX
+1. homogenises the composite with FFT cell problems and fits a closure for its
+   conductivity as a function of fibre volume fraction;
+2. solves the problem with finite elements to get a reference solution and the
+   scales used to make the PINN loss dimensionless;
+3. trains a mixed-form PINN (outputs temperature and heat flux) with nine
+   optimisers, each given the same budget of 9000 equivalent forward evaluations
+   (EFE) and the same ten seeds: L-BFGS, Adam followed by L-BFGS, Adam, the hybrid
+   PI-HPGO, simulated annealing (SA), particle swarm (PSO), separable CMA-ES, grey
+   wolf (GWO) and differential evolution (DE);
+4. repeats the comparison over network sizes from 91 to 13 979 parameters, at
+   longer budgets, for an ablation of PI-HPGO and for a primal-form network;
+5. compares the optimisers statistically and draws the figures.
 
-Nine optimisers (Adam, L-BFGS, Adam→L-BFGS, PSO, DE, GWO, SA, sep-CMA-ES and the
-hybrid PI-HPGO) train the same mixed-form PINN for transient heat conduction in a
-graded fibre composite with a bonded PZT layer. Every optimiser gets the same
-budget of equivalent forward evaluations (EFE) and the same ten seeds. The
-composite's conductivity comes from FFT cell problems, and the reference
-solution comes from a mesh-converged finite-element model.
+Everything runs on a CPU. No GPU is needed.
 
-## Layout
+
+## Contents
 
 ```
-pinnbench/          the package
-  config.py         material data, geometry, loading, grids, budget, seeds
-  micro.py          FFT cell problems (conductivity, plane-strain elasticity) and the analytical bounds
-  closure.py        quintic closure in v_f fitted to the cell problems
-  props.py          graded properties, bond-line blend, heat source
-  fem.py            Q4 finite-element reference (thermal; coupled solver for the appendix)
-  scales.py         non-dimensionalisation constants from a coarse pilot solution
-  pinn.py           network, collocation points, mixed and primal residuals
-  optim.py          the EFE budget and the optimisers
-  tuning.py         tuning search spaces (Section 2.5)
-  evaluate.py       errors against the reference
-  runs.py           run an optimiser and append one JSON record per run
-  stats.py          Mann-Whitney / Cliff's delta, Friedman, Wilcoxon-Holm, bootstrap
+run_all.py               runs all steps in order
+requirements.txt         tested package versions
+pyproject.toml           package definition and minimum versions
+LICENSE                  MIT licence
 configs/
-  table2_selected.json   the selected settings of Table 2
-scripts/            01_ ... 09_, in the order they are run
-tests/              quick checks (pytest)
+  selected_settings.json optimiser settings used by the run scripts
+pinnbench/               the library
+  config.py              problem data (SI units), network size, budget, seeds
+  micro.py               FFT cell problems and analytical estimates
+  closure.py             closure fit, cached in results/closure.json
+  props.py               graded properties and heat source
+  fem.py                 finite-element reference solver
+  scales.py              non-dimensionalisation constants
+  pinn.py                mixed- and primal-form networks and their losses
+  optim.py               the optimisers and the EFE budget
+  tuning.py              search spaces of the tuning protocol
+  runs.py                running an optimiser and recording the run
+  evaluate.py            error against the finite-element reference
+  stats.py               statistical tests
+  paths.py               output folders
+scripts/                 one script per step (01 to 09)
+tests/                   quick checks (pytest)
 ```
+
 
 ## Installation
 
-Python 3.11 or newer; everything runs on a CPU. Get the code with
-
-```
-git clone https://github.com/t360pi/pinn-optimiser-benchmark.git
-cd pinn-optimiser-benchmark
-```
-
-or unpack the archived release, then, from the repository root:
+Python 3.11 or newer. Unpack the archive, open a terminal in the unpacked folder
+(the one that contains `run_all.py`) and create a virtual environment.
 
 Linux / macOS
 
 ```
 python3 -m venv .venv
 source .venv/bin/activate
-pip install -e . pytest
+pip install -r requirements.txt
+pip install -e .
 ```
 
 Windows (Command Prompt or PowerShell)
 
 ```
 py -m venv .venv
-.venv\Scripts\python.exe -m pip install -e . pytest
+.venv\Scripts\python.exe -m pip install -r requirements.txt
+.venv\Scripts\python.exe -m pip install -e .
 ```
 
 On Windows there is no need to activate the environment: write
-`.venv\Scripts\python.exe` wherever the commands below say `python`, for example
-`.venv\Scripts\python.exe scripts\01_closure.py`. (To activate it anyway, run
-`.venv\Scripts\activate.bat` in Command Prompt or `.venv\Scripts\Activate.ps1` in
-PowerShell.)
+`.venv\Scripts\python.exe` wherever the commands below say `python`.
 
-The paper used Python 3.13 with NumPy 2.5, SciPy 1.18 and JAX 0.11, pinned in
-`requirements.txt`; to install exactly those, run `pip install -r requirements.txt`
-before `pip install -e .`. The code also runs with Python 3.15, NumPy 2.5.5,
-SciPy 1.18.1 and JAX 0.12.1.
+`requirements.txt` pins the versions the code was tested with. If pip cannot find
+them for your Python version, skip that line: `pip install -e .` alone installs
+recent versions of NumPy, SciPy, JAX and Matplotlib, which also work. Install with
+`-e` (editable), so that results are written to `results/` and `figures/` inside
+this folder.
 
-The paper's runs were single-threaded. To do the same, set two environment
-variables before running the scripts:
+
+## Quick check
 
 ```
-# Linux / macOS
-export XLA_FLAGS="--xla_cpu_multi_thread_eigen=false intra_op_parallelism_threads=1"
-export OMP_NUM_THREADS=1
-
-# Windows, Command Prompt
-set XLA_FLAGS=--xla_cpu_multi_thread_eigen=false intra_op_parallelism_threads=1
-set OMP_NUM_THREADS=1
-
-# Windows, PowerShell
-$env:XLA_FLAGS = "--xla_cpu_multi_thread_eigen=false intra_op_parallelism_threads=1"
-$env:OMP_NUM_THREADS = "1"
+python -m pytest tests
 ```
 
-## Reproducing the results
+(pytest is in `requirements.txt`) takes a few seconds and checks the FFT solver against Rayleigh's solution and
+the statistical helpers. After steps 1 and 2 (below), a single short training run
+checks the rest:
 
-Run the scripts from the repository root, in this order. They write to `results/`
-and `figures/`. The run scripts append to `.jsonl` files and skip runs that are
-already there, so an interrupted script can be started again. The times are rough
-figures for one core.
+```
+python scripts/04_benchmark.py --seeds 1 --optimisers L-BFGS --out results/check.jsonl
+```
 
-| step | command | produces | time |
+It takes about a minute and prints a final loss of about 1.8e-4 and an error
+(`err_T`) of about 0.012.
+
+
+## Running everything
+
+```
+python run_all.py
+```
+
+runs steps 1, 2 and 4 to 9 in order and takes about 8 hours on one desktop CPU.
+`python run_all.py --list` lists the steps and `python run_all.py --steps 1 2 4 9`
+runs only some of them. The run scripts record each run as soon as it finishes
+and skip runs that are already recorded, so an interrupted run can be started
+again with the same command.
+
+The steps can also be run one at a time, from this folder:
+
+| step | command | output | time |
 |---|---|---|---|
-| 1 | `python scripts/01_closure.py` | closure (`results/closure.json`), Table 3 | ~10 min |
-| 2 | `python scripts/02_reference.py` | reference (`results/reference.npz`), Table 4, time-step check, Table S2 | ~5 min |
-| 3 | `python scripts/03_tune.py` | tuning runs, `results/selected_w32.json` (Table 2) | ~3 h |
-| 4 | `python scripts/04_benchmark.py` | `results/benchmark.jsonl` (9 optimisers x 10 seeds) | ~2 h |
-| 5 | `python scripts/05_sweep.py` | `results/sweep.jsonl` (network-size sweep) | ~2 h |
-| 6 | `python scripts/06_extended.py` | 90 000-EFE runs (Section 3.3) | ~2 h |
-| 6b | `python scripts/06_extended.py --budget 27000 --optimisers L-BFGS --seeds 1 2 3 4 5 6 7 8 9 10` | 27 000-EFE runs (Section 3.6) | ~1 h |
-| 7 | `python scripts/07_ablation.py` | PI-HPGO ablation (Table 9) | ~1 h |
-| 8 | `python scripts/08_primal_vs_mixed.py` | primal vs mixed form (Table 8) | ~20 min |
-| 9 | `python scripts/09_analysis.py` | Tables 5-7, the statistics of Section 3.5, Figs. 4-6 | 1 min |
+| 1 | `python scripts/01_closure.py` | `results/closure.json`, `results/cell_check.csv` | 10 min |
+| 2 | `python scripts/02_reference.py` | `results/reference.npz`, `results/scales.json` | 1 min |
+| 3 | `python scripts/03_tune.py` | `results/tuning_w32.jsonl`, `results/selected_w32.json` | 1 h |
+| 4 | `python scripts/04_benchmark.py` | `results/benchmark.jsonl` | 1.5 h |
+| 5 | `python scripts/05_sweep.py` | `results/sweep.jsonl` | 3 h |
+| 6 | `python scripts/06_extended.py` | `results/budget_90000.jsonl` | 1 h |
+| 6b | `python scripts/06_extended.py --budget 27000 --optimisers L-BFGS --seeds 1 2 3 4 5 6 7 8 9 10` | `results/budget_27000.jsonl` | 1 h |
+| 7 | `python scripts/07_ablation.py` | `results/ablation.jsonl` | 45 min |
+| 8 | `python scripts/08_primal_vs_mixed.py` | `results/primal_vs_mixed.jsonl` | 10 min |
+| 9 | `python scripts/09_analysis.py` | summary tables in `results/`, figures in `figures/` | 1 min |
 
-Step 3 is optional. Steps 4-8 use `configs/table2_selected.json` by default,
-which holds the settings printed in Table 2. To use your own tuning output instead:
+Steps 1 and 2 must run first and step 9 last; it summarises whatever records
+exist. Steps 4 to 8 can run in any order, but step 5 reuses the step-4 runs for
+the 3931-parameter network, so run step 4 before step 5.
 
-```
-python scripts/04_benchmark.py --settings results/selected_w32.json
-```
+Step 3 is optional. Steps 4 to 8 use the stored settings in
+`configs/selected_settings.json`. To use the output of step 3 instead, add
+`--settings results/selected_w32.json` to `04_benchmark.py`, or copy that file
+over `configs/selected_settings.json`.
 
-A short check that everything works (the first takes a few seconds, the second
-needs steps 1 and 2 and takes about a minute):
+Options of the run scripts (each script also has `--help`):
 
-```
-pytest tests
-python scripts/04_benchmark.py --seeds 1 --optimisers L-BFGS PSO --out results/check.jsonl
-```
+- `04_benchmark.py --seeds 1 2 --optimisers L-BFGS PSO --out results/other.jsonl`
+- `05_sweep.py --widths 2 4 --seeds 1`; after `03_tune.py --width W`,
+  `05_sweep.py --retuned` uses the settings tuned at each width
+- `06_extended.py --budget N --optimisers ... --seeds ...`
+- `07_ablation.py --seeds ...`, `08_primal_vs_mixed.py --seeds ...`
+- `01_closure.py --resolution` adds a grid-convergence check of the cell
+  problems (`results/cell_resolution.csv`; slow)
+
+
+## Output
+
+`results/`
+
+- `closure.json`, `cell_check.csv`: closure coefficients; FFT conductivity,
+  transverse modulus and expansion coefficient against Hashin-Shtrikman bounds,
+  Rayleigh, Halpin-Tsai and Schapery estimates
+- `reference.npz`, `scales.json`: reference temperature at 6, 20 and 60 s;
+  non-dimensionalisation constants
+- `*.jsonl`: one line per training run, with the optimiser, seed, network size,
+  settings, final loss, EFE used, wall time, the loss history and the error
+  against the reference
+- `benchmark_summary.csv`: mean and spread of final loss and error per optimiser,
+  bootstrap 95 % interval of the error, convergence rate, wall time
+- `class_comparison.csv`: Mann-Whitney U test and Cliff's delta between
+  gradient-based, hybrid and population-based methods
+- `efe_to_threshold.csv`: median EFE to reach losses of 1, 0.1, 0.01 and 0.005
+
+`figures/`
+
+- `benchmark.png`: loss histories, error distributions, EFE to reach a loss of 0.1
+- `network_size.png`: final loss and error against the number of parameters
+- `statistics.png`: EFE to the thresholds, error against wall time, pooled losses
+
+Step 9 also prints the Friedman test, Holm-adjusted Wilcoxon tests for four
+pairs of optimisers, and summaries of the longer-budget and ablation runs. The
+error is the relative L2 error of the temperature rise against the
+finite-element reference, averaged over the three probe times.
+
 
 ## Expected results
 
-The table compares the numbers printed in the paper with those from a full rerun of
-every script with this code. The rerun used Windows on an x86-64 CPU, Python 3.15,
-NumPy 2.5.5, SciPy 1.18.1, JAX 0.12.1 and the settings in `configs/table2_selected.json`.
+From a full run on 64-bit Windows with Python 3.15, NumPy 2.5.5, SciPy 1.18.1 and
+JAX 0.12.1.
 
-| quantity | paper | this code |
-|---|---|---|
-| Table 3: FFT conductivity at v_f = 0.30 / 0.65 | 0.4369 / 1.0564 | 0.4369 / 1.0564 |
-| Table 4: peak rise at t = 60 s on the 60x24 / 160x64 / 220x88 meshes | 7.22663 / 7.23057 / 7.23013 K | the same |
-| Table S2: ΔT_ref | 4.3482 K | 4.3482 K |
-| Table 5: mean final loss, L-BFGS | 3.58e-4 | 4.06e-4 |
-| Table 5: mean final loss, Adam→L-BFGS | 1.49e-3 | 1.49e-3 |
-| Table 5: mean final loss, Adam | 4.59e-3 | 3.84e-3 |
-| Table 5: mean final loss, PI-HPGO | 5.54e-3 | 4.98e-3 |
-| Table 5: mean final loss, SA / PSO / sep-CMA-ES | 0.512 / 0.533 / 0.579 | 0.515 / 0.558 / 0.570 |
-| Table 5: mean final loss, GWO / DE | 0.744 / 1.05 | 0.999 / 1.13 |
-| Table 5: L-BFGS mean error in temperature | 1.94 % | 2.07 % |
-| Table 6: gradient vs population | U = 0, p = 9.4e-14 | U = 0, p = 9.4e-14 |
-| Friedman χ²; seeds on which L-BFGS is first | 72.2; 10 of 10 | 71.8; 9 of 10 |
-| seeds on which L-BFGS beats Adam→L-BFGS (Holm p) | 10 of 10 (0.008) | 9 of 10 (0.020) |
-| gap between L-BFGS and the best population method, 9000 → 90 000 EFE | 3.4 → 4.4 orders of magnitude | 3.3 → 4.2 orders of magnitude |
-| sweep: best population loss / L-BFGS loss at n = 91 / 3931 / 13 979 | ~9 / ~2500 / ~2200 | 13 / 1860 / 3111 |
-| sweep: L-BFGS median error at n = 91 | 43 % | 16 % |
-| L-BFGS at 27 000 EFE: mean error; peak rise | 1.19 %; 7.223 K | 1.17 %; 7.225 K |
-| Table 9: change in error without adaptive weights / with P = 1 | +4.9 % / -17.7 % | +7.7 % / -22.8 % |
-| Table 8: mean error, primal / mixed | 0.0373 / 0.0214 | 0.0408 / 0.0241 |
-| Table 8: cost of one loss-and-gradient evaluation, primal / mixed | 72.7 / 17.9 ms | ~11 / ~11 ms |
-| Table 2: selected settings (`03_tune.py`) | | the same for L-BFGS, Adam→L-BFGS, PI-HPGO, PSO and sep-CMA-ES; a near-tie decided differently for Adam, SA, GWO and DE |
+The FFT and finite-element results are deterministic:
 
-The FFT and finite-element numbers are deterministic and agree to the last digit.
-Training runs repeat exactly on the same machine and software, but individual runs
-depend on the random streams, the JAX version and the hardware. Across implementations
-and machines, expect the same ranking and the same orders of magnitude rather than
-identical digits; with three seeds per size, the sweep at the smallest sizes is the
-most sensitive to this. Wall times and per-evaluation costs depend on the machine as
-well. Here, the primal form's second derivatives are taken as nested forward-mode
-products (`jax.jvp`), which makes the two forms cost about the same.
+- conductivity at fibre volume fraction 0.30 / 0.65: 0.4369 / 1.0564 W/(m K)
+- peak temperature rise at 60 s on the 60x24 / 160x64 / 220x88 meshes:
+  7.22663 / 7.23057 / 7.23013 K; halving the time step changes it by 0.015 %
+- temperature scale of the loss: 4.3482 K
 
-## Conventions
+Main benchmark (step 4), means over seeds 1-10:
 
-- **Budget.** A loss evaluation costs 1 EFE and a loss-and-gradient evaluation 3 EFE.
-  `optim.Budget` counts every call and stops the optimiser when the budget is spent.
-  The loss that is recorded always uses unit weights, including for PI-HPGO, which
+| optimiser | class | final loss | error |
+|---|---|---|---|
+| L-BFGS | gradient | 4.06e-4 | 0.021 |
+| Adam→L-BFGS | gradient | 1.49e-3 | 0.045 |
+| Adam | gradient | 3.84e-3 | 0.093 |
+| PI-HPGO | hybrid | 4.98e-3 | 0.097 |
+| SA | population | 0.515 | 0.386 |
+| PSO | population | 0.558 | 0.475 |
+| sep-CMA-ES | population | 0.570 | 0.387 |
+| GWO | population | 0.999 | 0.761 |
+| DE | population | 1.13 | 0.820 |
+
+Every gradient-based run ends below every population-based run (U = 0,
+p = 9.4e-14, Cliff's delta = -1); Friedman chi2 = 71.8, p = 2.2e-12.
+
+Other steps:
+
+- network-size sweep (step 5), median final loss of the best population method
+  divided by that of L-BFGS: 13 at 91 parameters, 1860 at 3931 and 3111 at 13 979
+- 90 000 EFE (step 6): median final loss 2.6e-5 for L-BFGS, 0.52 for SA, 0.46
+  for PSO
+- 27 000 EFE (step 6b): L-BFGS mean error 0.0117, mean peak rise 7.225 K
+- ablation (step 7), change in mean error against the full PI-HPGO: +7.7 %
+  without adaptive weights, -1.0 % without subspace search, 0 without restarts,
+  -22.8 % with a single member
+- primal against mixed form (step 8): mean error 0.0408 against 0.0241
+
+Training runs repeat exactly on the same machine and software. On other
+machines or library versions individual runs differ, so expect the same ranking
+and the same orders of magnitude rather than identical digits. The small
+networks of the sweep, with three seeds each, vary most. Wall times depend on
+the machine.
+
+
+## Notes
+
+- **Budget.** A loss evaluation costs 1 EFE and a loss-and-gradient evaluation
+  3 EFE. `optim.Budget` counts every call and stops the optimiser when the budget
+  is spent. The recorded loss always uses unit weights, also for PI-HPGO, which
   adapts its weights during training.
-- **Seeds.** Seed 0 is used only for tuning; seeds 1-10 are used for evaluation. The
-  seed fixes the collocation points, the initial network and the optimiser's random numbers.
-- **Tuning.** Each optimiser other than standalone L-BFGS is run at 16 configurations
-  (a fixed default plus 15 Sobol points in its search space, `pinnbench/tuning.py`).
-  Standalone L-BFGS is run at the history sizes m = 5, 10, 25, 50 and 100.
-- **Network-size sweep.** Widths 2, 4, 8, 16, 32 and 64 give 91, 179, 427, 1211, 3931
-  and 13 979 parameters. At every width each optimiser uses the settings selected for
-  the 3931-parameter network; they are not retuned. Full CMA-ES is run only up to 1211
-  parameters and uses the same initial step size as sep-CMA-ES. To retune at a width,
-  run `03_tune.py --width W` and then `05_sweep.py --retuned`.
-- **Precision.** Networks are trained in single precision; the FFT and finite-element
-  solvers run in double precision.
+- **Seeds.** Seed 0 is used only for tuning; seeds 1-10 for evaluation. The seed
+  fixes the collocation points, the initial network and the optimiser's random
+  numbers.
+- **Tuning.** Each optimiser other than standalone L-BFGS is run at 16
+  configurations (a default plus 15 Sobol points in its search space,
+  `pinnbench/tuning.py`); standalone L-BFGS at the history sizes 5, 10, 25, 50
+  and 100. The lowest final loss on seed 0 wins. Some optimisers have near-ties,
+  so a rerun of step 3 on other software can pick a neighbouring configuration.
+- **Network sizes.** Widths 2, 4, 8, 16, 32 and 64 give 91, 179, 427, 1211, 3931
+  and 13 979 parameters. Every width uses the settings selected for 3931
+  parameters. Full CMA-ES is run only up to 1211 parameters.
+- **Precision.** The networks are trained in single precision; the FFT and
+  finite-element solvers run in double precision.
+- **Threads.** JAX uses all cores by default. For single-threaded runs, set
+  these variables before running the scripts:
 
-## Citation
+  ```
+  # Linux / macOS
+  export XLA_FLAGS="--xla_cpu_multi_thread_eigen=false intra_op_parallelism_threads=1"
+  export OMP_NUM_THREADS=1
 
-If you use this code, please cite the paper and the archived release (see
-`CITATION.cff`).
+  # Windows, Command Prompt
+  set XLA_FLAGS=--xla_cpu_multi_thread_eigen=false intra_op_parallelism_threads=1
+  set OMP_NUM_THREADS=1
+
+  # Windows, PowerShell
+  $env:XLA_FLAGS = "--xla_cpu_multi_thread_eigen=false intra_op_parallelism_threads=1"
+  $env:OMP_NUM_THREADS = "1"
+  ```
+
+- **Changing the problem.** The data are in `pinnbench/config.py`. After changing
+  them, delete `results/closure.json` and `results/scales.json` so that they are
+  rebuilt.
+
 
 ## Licence
 

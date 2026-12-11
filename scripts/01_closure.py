@@ -1,7 +1,8 @@
-"""Cell problems -> closure H(v_f), and the verification data of Table 3.
+"""Cell problems -> closure H(v_f), and a check of the FFT solvers against
+analytical estimates.
 
-    python scripts/01_closure.py                 # closure + Table 3
-    python scripts/01_closure.py --resolution    # also Tables S4/S4b (slow)
+    python scripts/01_closure.py                 # closure + check
+    python scripts/01_closure.py --resolution    # also grid convergence (slow)
 """
 import argparse
 import csv
@@ -14,22 +15,23 @@ from pinnbench.config import VF_CHECK, N_COND, N_ELAST
 from pinnbench.paths import RESULTS
 
 
-def table3():
+def verification():
     rows = []
     for vf in VF_CHECK:
         lo, hi = micro.hashin_shtrikman(vf)
         k, _ = micro.conductivity(vf, N_COND)
-        k_orig, _ = micro.conductivity(vf, 96, smooth=1 / 64)
+        # coarse grid with a smoothed interface, against the sharp-interface result
+        k_smooth, _ = micro.conductivity(vf, 96, smooth=1 / 64)
         C, a = micro.elasticity(vf, N_ELAST)
         ET = micro.plane_strain_modulus(C)
         ht, sch = micro.halpin_tsai(vf), micro.schapery(vf)
         ray = micro.rayleigh(vf)
-        rows.append(dict(vf=vf, hs_lo=lo, hs_hi=hi, rayleigh=ray, k_original=k_orig,
+        rows.append(dict(vf=vf, hs_lo=lo, hs_hi=hi, rayleigh=ray, k_smooth96=k_smooth,
                          k_fft=k, dk_pct=100 * (k / ray - 1), ET_ps_GPa=ET / 1e9,
                          dHT_pct=100 * (ET / ht - 1), aT_ps_1e6=a[0] * 1e6,
                          dSch_pct=100 * (a[0] / sch - 1)))
         r = rows[-1]
-        print(f"  {vf:.2f}  [{lo:.3f}, {hi:.3f}]  {ray:.4f}  {k_orig:.4f}  {k:.4f}"
+        print(f"  {vf:.2f}  [{lo:.3f}, {hi:.3f}]  {ray:.4f}  {k_smooth:.4f}  {k:.4f}"
               f"  {r['dk_pct']:+.2f}  {r['ET_ps_GPa']:.3f}  {r['dHT_pct']:+.1f}"
               f"  {r['aT_ps_1e6']:.2f}  {r['dSch_pct']:+.1f}", flush=True)
     return rows
@@ -71,8 +73,9 @@ if __name__ == "__main__":
     print("max relative fit residual: k %.2e, elastic %.2e" %
           (res["k"], max(res[n] for n in ("C11", "C12", "C22", "C66"))))
 
-    print("Table 3 (vf, HS, Rayleigh, k original, k FFT, dk%, E_T^ps, dHT%, a_T^ps, dSch%)")
-    write_csv(table3(), RESULTS / "table3_micro.csv")
+    print("check (vf, HS bounds, Rayleigh, k smooth N=96, k FFT, dk%, E_T^ps, dHT%,"
+          " a_T^ps, dSch%)")
+    write_csv(verification(), RESULTS / "cell_check.csv")
     if args.resolution:
-        write_csv(resolution(), RESULTS / "tableS4_resolution.csv")
+        write_csv(resolution(), RESULTS / "cell_resolution.csv")
     print(f"done in {time.time() - t:.0f} s")

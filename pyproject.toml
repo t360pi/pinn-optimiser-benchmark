@@ -13,7 +13,7 @@ dependencies = [
     "numpy>=2.0",
     "scipy>=1.13",
     "jax>=0.4.30",
-    "matplotlib>=3.8",
+    "matplotlib>=3.10",
 ]
 
 [tool.setuptools]

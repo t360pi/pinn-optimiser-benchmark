@@ -2,7 +2,7 @@
 
 Output scales S make each network output O(1); residual norms N are the r.m.s.
 size of the dominant term of each equation. Both are computed once and then
-frozen, so no optimiser sees a hand-tuned objective (Supplementary Table S2).
+frozen, so no optimiser sees a hand-tuned objective.
 """
 import json
 

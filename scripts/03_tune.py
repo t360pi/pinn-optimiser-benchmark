@@ -1,4 +1,4 @@
-"""Tuning protocol (Section 2.5): 16 configurations per optimiser, five
+"""Tuning protocol: 16 configurations per optimiser, five
 history sizes for standalone L-BFGS, all on the tuning seed.
 
     python scripts/03_tune.py                    # the 3931-parameter network
@@ -6,8 +6,8 @@ history sizes for standalone L-BFGS, all on the tuning seed.
     python scripts/03_tune.py --optimisers PSO DE
 
 Writes results/tuning_w<width>.jsonl (every run) and results/selected_w<width>.json.
-The width option is what a retuned network-size sweep would use; the paper's
-sweep did not retune (it used the 3931-parameter settings at every size).
+The width option is what a retuned network-size sweep would use; by default
+05_sweep.py uses the 3931-parameter settings at every size.
 """
 import argparse
 import json
